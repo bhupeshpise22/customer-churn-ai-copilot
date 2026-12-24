@@ -1,0 +1,4 @@
+model,cv_roc_auc_mean,cv_roc_auc_std,cv_pr_auc_mean,test_roc_auc,test_pr_auc,test_precision_at_0_50,test_recall_at_0_50,test_f1_at_0_50
+Gradient Boosting,0.8469,0.0104,0.6603,0.8432,0.6539,0.5095,0.7888,0.6191
+Logistic Regression,0.846,0.011,0.6609,0.8416,0.628,0.5068,0.7914,0.618
+Random Forest,0.8451,0.0083,0.6585,0.8413,0.6498,0.5536,0.746,0.6355

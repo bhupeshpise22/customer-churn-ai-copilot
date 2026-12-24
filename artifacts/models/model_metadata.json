@@ -1,0 +1,104 @@
+{
+  "best_model": "Gradient Boosting",
+  "dataset_rows": 7043,
+  "train_rows": 5634,
+  "test_rows": 1409,
+  "churn_rate_pct": 26.54,
+  "cv_strategy": "5-fold StratifiedKFold",
+  "imbalance_strategy": "class_weight='balanced' (balanced_subsample for RF; sample_weight for GB)",
+  "threshold_strategy": "OOF F2-score maximization (prioritizes Recall)",
+  "tuned_threshold": 0.22,
+  "risk_tiers": {
+    "low_below": 0.2,
+    "high_at_or_above": 0.55
+  },
+  "test_metrics_at_0_50": {
+    "roc_auc": 0.8432,
+    "pr_auc": 0.6539,
+    "precision": 0.5095,
+    "recall": 0.7888,
+    "f1": 0.6191,
+    "f2": 0.7108
+  },
+  "test_metrics_at_tuned_threshold": {
+    "threshold": 0.22,
+    "roc_auc": 0.8432,
+    "pr_auc": 0.6539,
+    "precision": 0.4027,
+    "recall": 0.9412,
+    "f1": 0.5641,
+    "f2": 0.7426,
+    "confusion_matrix": [
+      [
+        513,
+        522
+      ],
+      [
+        22,
+        352
+      ]
+    ]
+  },
+  "global_shap_top_15": [
+    {
+      "feature": "Contract_Month-to-month",
+      "mean_abs_shap": 0.6594
+    },
+    {
+      "feature": "tenure",
+      "mean_abs_shap": 0.4074
+    },
+    {
+      "feature": "OnlineSecurity_No",
+      "mean_abs_shap": 0.2397
+    },
+    {
+      "feature": "InternetService_Fiber optic",
+      "mean_abs_shap": 0.1823
+    },
+    {
+      "feature": "PaymentMethod_Electronic check",
+      "mean_abs_shap": 0.1744
+    },
+    {
+      "feature": "Contract_Two year",
+      "mean_abs_shap": 0.1666
+    },
+    {
+      "feature": "avg_monthly_spend",
+      "mean_abs_shap": 0.153
+    },
+    {
+      "feature": "TechSupport_No",
+      "mean_abs_shap": 0.1404
+    },
+    {
+      "feature": "TotalCharges",
+      "mean_abs_shap": 0.1021
+    },
+    {
+      "feature": "PaperlessBilling_Yes",
+      "mean_abs_shap": 0.088
+    },
+    {
+      "feature": "charge_delta_ratio",
+      "mean_abs_shap": 0.0873
+    },
+    {
+      "feature": "MonthlyCharges",
+      "mean_abs_shap": 0.0852
+    },
+    {
+      "feature": "MultipleLines_No",
+      "mean_abs_shap": 0.085
+    },
+    {
+      "feature": "is_fiber_no_support",
+      "mean_abs_shap": 0.0719
+    },
+    {
+      "feature": "StreamingMovies_Yes",
+      "mean_abs_shap": 0.0685
+    }
+  ]
+}
