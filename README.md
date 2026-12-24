@@ -13,7 +13,7 @@ flowchart LR
     E --> F["5-Fold Stratified CV + OOF F2 Threshold Tuning"]
     F --> G["SHAP Customer-Level Churn Drivers"]
     H["Retention Policies (Markdown)"] --> I["LangChain + all-MiniLM-L6-v2 + FAISS"]
-    G --> J["RAG Retention Copilot (OpenAI GPT-4o-mini / Local Extractive)"]
+    G --> J["RAG Retention Copilot (OpenAI / Groq / Gemini 3 Flash + Fallback)"]
     I --> J
     D --> K["Streamlit + Plotly Interactive Dashboard"]
     J --> K
@@ -51,56 +51,80 @@ flowchart LR
 # 1. Activate virtual environment
 .\.venv\Scripts\Activate.ps1
 
-# 2. (Optional) Configure PostgreSQL & OpenAI API
+# 2. (Optional) Configure PostgreSQL & LLM API Key (OpenAI / Groq / Gemini)
 Copy-Item .env.example .env
 
 # 3. Clean data & load normalized 3NF tables
-python -m src.data_loader
-python -m src.etl_to_db
+.\.venv\Scripts\python.exe -m src.data_loader
+.\.venv\Scripts\python.exe -m src.etl_to_db
 
 # 4. Generate EDA charts (Matplotlib)
-python -m src.analytics
+.\.venv\Scripts\python.exe -m src.analytics
 
 # 5. Train ML pipeline, tune threshold & save SHAP/plots
-python -m src.train_ml
+.\.venv\Scripts\python.exe -m src.train_ml
 
 # 6. Build FAISS policy index
-python -m src.rag_copilot
+.\.venv\Scripts\python.exe -m src.rag_copilot
 
 # 7. Run verification tests
-pytest -v
+.\.venv\Scripts\python.exe -m pytest -v
 
 # 8. Launch Streamlit dashboard
-streamlit run app/streamlit_app.py
+.\.venv\Scripts\python.exe -m streamlit run app/streamlit_app.py
 ```
+
+> **Note:** Leave `DATABASE_URL` blank to use the identical local SQLite fallback, and leave LLM keys blank to run grounded local FAISS extractive mode.
 
 ## Project Structure
 
 ```text
 customer-churn-ai-copilot/
-├── app/streamlit_app.py          # Interactive Streamlit + Plotly UI
+├── app/
+│   └── streamlit_app.py              # Interactive Streamlit + Plotly UI (4 pages)
+├── artifacts/
+│   ├── models/
+│   │   ├── metrics_comparison.csv    # 5-fold CV vs held-out test metrics
+│   │   ├── model_metadata.json       # Best model, tuned threshold, top SHAP drivers
+│   │   └── shap_background.npy       # Background matrix for SHAP LinearExplainer
+│   └── plots/
+│       ├── eda_cohort_churn.png      # Matplotlib tenure cohort churn + MRR
+│       ├── eda_payment_churn.png     # Matplotlib payment method churn
+│       ├── model_confusion_matrix.png
+│       ├── model_roc_pr_curves.png
+│       ├── model_threshold_tuning.png
+│       └── shap_global_importance.png
 ├── data/
-│   ├── raw/                      # Official IBM Telco CSV (7,043 rows)
-│   ├── processed/                # Cleaned dataset output
-│   └── policies/                 # Grounded retention policies for RAG
+│   ├── raw/
+│   │   └── telco_customer_churn.csv  # Official IBM Telco CSV (7,043 rows)
+│   ├── processed/
+│   │   └── telco_cleaned.csv         # Cleaned output from ETL
+│   └── policies/                     # 5 grounded retention policy markdown docs
+│       ├── compliance_and_guardrails.md
+│       ├── contract_upgrade_policy.md
+│       ├── payment_and_billing_policy.md
+│       ├── pricing_and_discounts.md
+│       └── support_and_sla_policy.md
 ├── sql/
-│   ├── 01_schema_postgres.sql    # 3NF PostgreSQL DDL + indexes
-│   ├── 02_schema_sqlite.sql      # Identical local SQLite fallback DDL
-│   ├── 03_analytics_queries.sql  # JOINs, CTEs, Window Functions, Subqueries
-│   └── 04_views_postgres.sql     # Reusable PostgreSQL views
+│   ├── 01_schema_postgres.sql        # 3NF PostgreSQL DDL (5 tables + indexes)
+│   ├── 02_schema_sqlite.sql          # Identical local SQLite fallback DDL
+│   ├── 03_analytics_queries.sql      # JOINs, CTEs, Window Functions, Subqueries
+│   └── 04_views_postgres.sql         # vw_customer_360 & vw_cohort_revenue_risk
 ├── src/
-│   ├── config.py                 # Env vars & paths
-│   ├── db.py                     # SQLAlchemy backend + prediction logging
-│   ├── data_loader.py            # Cleaning & stateless feature engineering
-│   ├── etl_to_db.py              # Normalized DB loader
-│   ├── analytics.py              # SQL analytics + Matplotlib EDA charts
-│   ├── train_ml.py               # Leak-free CV pipeline + threshold tuning + SHAP
-│   ├── explain.py                # Customer-level SHAP driver extractor
-│   ├── rag_copilot.py            # LangChain + all-MiniLM-L6-v2 + FAISS + OpenAI
-│   └── predictor.py              # End-to-end single-customer inference
-├── artifacts/                    # Saved metrics, plots, FAISS index, model
-├── tests/test_pipeline.py        # Pytest verification suite
-├── .env.example
+│   ├── __init__.py
+│   ├── config.py                     # Env config & provider-agnostic LLM selector
+│   ├── db.py                         # SQLAlchemy backend, Decimal->float, audit logs
+│   ├── data_loader.py                # Cleaning & stateless feature engineering
+│   ├── etl_to_db.py                  # Idempotent normalized 3NF DB loader
+│   ├── analytics.py                  # SQL analytics + Matplotlib EDA charts
+│   ├── train_ml.py                   # Leak-free CV pipeline + F2 threshold tuning
+│   ├── explain.py                    # Customer-level SHAP driver extractor
+│   ├── rag_copilot.py                # LangChain + all-MiniLM-L6-v2 + FAISS + LLMs
+│   └── predictor.py                  # End-to-end scoring + SHAP + RAG + logging
+├── tests/
+│   └── test_pipeline.py              # Automated pytest verification suite
+├── .env.example                      # Safe env template (no real secrets)
+├── .gitignore                        # Excludes .env, .venv, *.db, *.joblib, index
 ├── requirements.txt
 └── README.md
 ```
@@ -136,4 +160,30 @@ customer-churn-ai-copilot/
 6. `Contract_Two year` (`0.1666`)
 7. `avg_monthly_spend` (`0.1530`) *(engineered feature)*
 8. `TechSupport_No` (`0.1404`)
+
+## Diagnostic Visualizations
+
+| Cohort Churn & Revenue Risk | ROC & Precision-Recall Curves |
+| :---: | :---: |
+| ![Cohort Churn](artifacts/plots/eda_cohort_churn.png) | ![ROC and PR Curves](artifacts/plots/model_roc_pr_curves.png) |
+
+| Out-of-Fold F2 Threshold Tuning | Top 15 Global SHAP Drivers |
+| :---: | :---: |
+| ![Threshold Tuning](artifacts/plots/model_threshold_tuning.png) | ![Global SHAP](artifacts/plots/shap_global_importance.png) |
+
+## Real-World Engineering Fixes Verified on PostgreSQL 17
+
+| Issue | Root Cause | Resolution |
+| :--- | :--- | :--- |
+| `TypeError: Decimal * float` | PostgreSQL `ROUND()`/`SUM()` return `decimal.Decimal` | Centralized coercion to `float` in `src/db.py` (`query_df`) |
+| `KeyError: 'Contract'` / `'SeniorCitizen'` | PostgreSQL folds unquoted SQL aliases to lowercase | Double-quoted all aliases in `get_customer_360()` + regression test |
+| `StringDataRightTruncation` on `rag_mode` | `VARCHAR(30)` too short for `gemini_rag (gemini-3-flash-preview)` | Widened to `VARCHAR(100)` in live DB and `sql/01_schema_postgres.sql` |
+| Cloud LLM rate limit / outage risk | External APIs can fail during live demos | `try/except` graceful degradation to local FAISS extractive synthesis |
+
+## Tech Stack
+
+- **Data & SQL:** Python, Pandas, NumPy, PostgreSQL 17 (SQLAlchemy + `psycopg2`), SQLite fallback
+- **ML & Explainability:** Scikit-learn (`Pipeline`, `ColumnTransformer`, `StratifiedKFold`), SHAP, Joblib
+- **Generative AI / RAG:** LangChain, Hugging Face (`all-MiniLM-L6-v2`), FAISS, Google Gemini 3 Flash / Groq Llama 3.3 / OpenAI API
+- **UI, Charts & Testing:** Streamlit, Plotly, Matplotlib, Pytest, Git/GitHub
 
