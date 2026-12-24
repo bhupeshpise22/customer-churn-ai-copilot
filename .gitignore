@@ -12,10 +12,8 @@ __pycache__/
 *.sqlite
 *.sqlite3
 
-# Generated large binary indexes (optional: keep metadata, ignore cache)
-artifacts/faiss_index/*.pkl
-artifacts/faiss_index/*.faiss
-artifacts/models/*.joblib
+# Note: small pre-trained pipeline (256 KB) and FAISS policy index (32 KB)
+# are tracked so cloud deployments cold-start instantly without retraining.
 
 # OS / Editor
 .DS_Store

@@ -36,23 +36,38 @@ IBM_TELCO_URL = (
     "master/data/Telco-Customer-Churn.csv"
 )
 
+def _get_setting(key: str, default: str = "") -> str:
+    """Read setting from environment/.env first, then Streamlit Cloud secrets."""
+    val = os.getenv(key, "").strip()
+    if val:
+        return val
+    try:
+        import streamlit as st
+
+        if key in st.secrets:
+            return str(st.secrets[key]).strip()
+    except Exception:
+        pass
+    return default
+
+
 # Runtime environment settings
-DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+DATABASE_URL = _get_setting("DATABASE_URL")
 
 # LLM Providers (OpenAI-compatible via LangChain ChatOpenAI)
 # Priority order: OpenAI -> Groq (free tier) -> Gemini (free tier) -> Local FAISS Extractive
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
+OPENAI_API_KEY = _get_setting("OPENAI_API_KEY")
+OPENAI_MODEL = _get_setting("OPENAI_MODEL", "gpt-4o-mini")
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
+GROQ_API_KEY = _get_setting("GROQ_API_KEY")
+GROQ_MODEL = _get_setting("GROQ_MODEL", "llama-3.3-70b-versatile")
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3-flash-preview").strip()
+GEMINI_API_KEY = _get_setting("GEMINI_API_KEY")
+GEMINI_MODEL = _get_setting("GEMINI_MODEL", "gemini-3-flash-preview")
 
-EMBEDDING_MODEL = os.getenv(
+EMBEDDING_MODEL = _get_setting(
     "EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
-).strip()
+)
 
 
 def get_active_rag_provider() -> dict[str, str]:

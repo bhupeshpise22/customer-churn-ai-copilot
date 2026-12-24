@@ -28,11 +28,13 @@ from src.analytics import (
 from src.config import (
     MODEL_COMPARISON_PATH,
     MODEL_METADATA_PATH,
+    MODEL_PIPELINE_PATH,
     PLOTS_DIR,
     get_active_rag_provider,
 )
 from src.data_loader import RAW_FEATURE_COLUMNS
-from src.db import fetch_recent_logs, get_dialect
+from src.db import fetch_recent_logs, get_dialect, init_schema, query_df
+from src.etl_to_db import run_etl
 from src.predictor import load_model_bundle, predict_and_advise
 
 st.set_page_config(
@@ -512,7 +514,22 @@ def render_logs_page() -> None:
         st.markdown(latest["recommendation_text"])
 
 
+@st.cache_resource(show_spinner="Initializing database and model artifacts...")
+def ensure_runtime_ready() -> bool:
+    """Auto-bootstrap DB schema/data and model artifact on fresh cloud deploys."""
+    init_schema()
+    row_count = int(query_df("SELECT COUNT(*) AS cnt FROM customers").iloc[0]["cnt"])
+    if row_count == 0:
+        run_etl(reload_data=False)
+    if not MODEL_PIPELINE_PATH.exists() or not MODEL_METADATA_PATH.exists():
+        from src.train_ml import train_and_evaluate
+
+        train_and_evaluate()
+    return True
+
+
 def main() -> None:
+    ensure_runtime_ready()
     page = render_sidebar()
     if page.startswith("1."):
         render_analytics_page()
