@@ -1,5 +1,9 @@
 # Customer Churn Intelligence & AI Retention Copilot
 
+[![Live App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://customer-churn-ai-copilot-3yuruyxdvqbs5gf4chuzru.streamlit.app/)
+
+**[Live Demo](https://customer-churn-ai-copilot-3yuruyxdvqbs5gf4chuzru.streamlit.app/)** | **[GitHub Repo](https://github.com/bhupeshpise22/customer-churn-ai-copilot)**
+
 An end-to-end **Data Analytics + Explainable Machine Learning + Policy-Grounded RAG** project built on the **IBM Telco Customer Churn** dataset (7,043 records).
 
 ## Architecture
