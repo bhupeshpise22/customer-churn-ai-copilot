@@ -8,6 +8,7 @@ database with the exact same normalized 3NF schema so the app runs out of the bo
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from typing import Any
 
 import pandas as pd
@@ -75,11 +76,19 @@ def init_schema(engine: Engine | None = None) -> str:
 
 
 def query_df(sql: str, params: dict[str, Any] | None = None, engine: Engine | None = None) -> pd.DataFrame:
-    """Execute a SELECT query and return the result as a pandas DataFrame."""
+    """Execute a SELECT query and return the result as a pandas DataFrame.
+
+    Converts PostgreSQL ``decimal.Decimal`` columns to float so downstream
+    Pandas, Matplotlib, and Plotly operations behave identically to SQLite.
+    """
     eng = engine or get_engine()
     with eng.connect() as conn:
         result = conn.execute(text(sql), params or {})
-        return pd.DataFrame(result.fetchall(), columns=list(result.keys()))
+        df = pd.DataFrame(result.fetchall(), columns=list(result.keys()))
+    for col in df.columns:
+        if df[col].dtype == "object" and df[col].map(lambda v: isinstance(v, Decimal)).any():
+            df[col] = df[col].map(lambda v: float(v) if isinstance(v, Decimal) else v)
+    return df
 
 
 def log_prediction(
