@@ -150,7 +150,8 @@ def render_analytics_page() -> None:
                 name="Churn Rate (%)",
                 marker_color="#e05a47",
                 text=[f"{v:.1f}%" for v in cohort_df["churn_rate_pct"]],
-                textposition="outside",
+                textposition="inside",
+                textfont=dict(color="white", size=11),
             )
         )
         fig.add_trace(
@@ -166,8 +167,13 @@ def render_analytics_page() -> None:
         )
         fig.update_layout(
             height=390,
-            yaxis=dict(title="Churn Rate (%)", range=[0, max(cohort_df["churn_rate_pct"]) * 1.28]),
-            yaxis2=dict(title="MRR at Risk ($)", overlaying="y", side="right"),
+            yaxis=dict(title="Churn Rate (%)", range=[0, max(cohort_df["churn_rate_pct"]) * 1.25]),
+            yaxis2=dict(
+                title="MRR at Risk ($)",
+                overlaying="y",
+                side="right",
+                range=[0, max(cohort_df["monthly_revenue_at_risk"]) * 1.22],
+            ),
             legend=dict(orientation="h", y=1.12),
             margin=dict(t=40, b=30),
         )
@@ -190,8 +196,13 @@ def render_analytics_page() -> None:
                 "diff_vs_global_pct_pts": "vs Global (% pts)",
             },
         )
-        fig_pay.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
-        fig_pay.update_layout(height=390, yaxis=dict(autorange="reversed"), margin=dict(t=30, b=30))
+        fig_pay.update_traces(texttemplate="%{text:.1f}%", textposition="outside", cliponaxis=False)
+        fig_pay.update_layout(
+            height=390,
+            xaxis=dict(range=[0, max(payment_df["churn_rate_pct"]) * 1.25]),
+            yaxis=dict(autorange="reversed"),
+            margin=dict(t=30, b=30, r=20),
+        )
         st.plotly_chart(fig_pay, use_container_width=True)
 
     st.subheader("Contract × Internet Service Risk Matrix (Ranked by Revenue at Risk)")
