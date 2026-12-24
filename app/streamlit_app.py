@@ -28,8 +28,8 @@ from src.analytics import (
 from src.config import (
     MODEL_COMPARISON_PATH,
     MODEL_METADATA_PATH,
-    OPENAI_API_KEY,
     PLOTS_DIR,
+    get_active_rag_provider,
 )
 from src.data_loader import RAW_FEATURE_COLUMNS
 from src.db import fetch_recent_logs, get_dialect
@@ -112,7 +112,7 @@ def render_sidebar() -> str:
 
     st.sidebar.divider()
     dialect = get_dialect().upper()
-    rag_status = "OpenAI API RAG" if OPENAI_API_KEY else "Local FAISS Extractive RAG"
+    rag_status = get_active_rag_provider()["label"]
     st.sidebar.markdown(f"**DB Backend:** `{dialect}`")
     st.sidebar.markdown(f"**RAG Mode:** `{rag_status}`")
     if MODEL_METADATA_PATH.exists():

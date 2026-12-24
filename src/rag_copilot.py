@@ -4,8 +4,11 @@ Stack:
 - LangChain document loading / text splitting / prompt templates
 - Hugging Face sentence-transformers/all-MiniLM-L6-v2 embeddings
 - FAISS persistent vector store for semantic policy retrieval
-- OpenAI API (gpt-4o-mini) when OPENAI_API_KEY is set
-- Grounded local extractive fallback when OPENAI_API_KEY is not set
+- Provider-agnostic LLM generation via ChatOpenAI:
+  1. OpenAI API (gpt-4o-mini) if OPENAI_API_KEY is set
+  2. Groq Free Tier (llama-3.3-70b-versatile) if GROQ_API_KEY is set
+  3. Google Gemini Free Tier (gemini-2.5-flash) if GEMINI_API_KEY is set
+- Grounded local extractive fallback if no key is set OR if any API call fails
 """
 
 from __future__ import annotations
@@ -23,9 +26,8 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from src.config import (
     EMBEDDING_MODEL,
     FAISS_INDEX_DIR,
-    OPENAI_API_KEY,
-    OPENAI_MODEL,
     POLICIES_DIR,
+    get_active_rag_provider,
 )
 
 POLICY_ID_PATTERN = re.compile(r"\[(POL-[A-Z]+-\d+)\]")
@@ -265,10 +267,37 @@ def _synthesize_local_extractive(
         "**Recommended Policy-Compliant Actions:**\n"
         + "\n".join(actions)
         + f"\n\n*Retrieved from FAISS policy index:* `{', '.join(retrieved_ids)}`  \n"
-        "*Mode note:* Generated in **Local Extractive RAG mode** (add `OPENAI_API_KEY` in `.env` "
-        "to switch generation to OpenAI `" + OPENAI_MODEL + "`)."
+        "*Mode note:* Generated in **Local Extractive RAG mode** (add `GROQ_API_KEY`, "
+        "`GEMINI_API_KEY`, or `OPENAI_API_KEY` in `.env` to enable live LLM generation)."
     )
     return response, cited
+
+
+def _build_rag_prompt() -> ChatPromptTemplate:
+    """Create strict grounding prompt enforcing inline citations & offer caps."""
+    return ChatPromptTemplate.from_messages(
+        [
+            (
+                "system",
+                "You are a telecom AI Retention Copilot. Follow these strict rules:\n"
+                "1. Use ONLY the retrieved retention policy context below.\n"
+                "2. Cite exact policy IDs inline like [POL-DISC-01] for every recommendation.\n"
+                "3. Never invent discounts, caps, or waivers not written in the policies.\n"
+                "4. Respect stacking rules and maximum cumulative caps [POL-COMP-02].\n"
+                "5. If the agent asks for something prohibited by policy, clearly refuse and cite why.\n"
+                "6. Be concise, practical, and empathetic for a retention agent.",
+            ),
+            (
+                "human",
+                "Customer Profile:\n{profile}\n\n"
+                "Predicted Churn Probability: {prob:.1f}% (Risk Tier: {tier})\n"
+                "Top SHAP Drivers:\n{drivers}\n\n"
+                "Agent Question: {question}\n\n"
+                "Retrieved Policy Context:\n{context}\n\n"
+                "Write a structured, cited retention action plan with a compliance guardrail check.",
+            ),
+        ]
+    )
 
 
 def generate_retention_guidance(
@@ -278,90 +307,84 @@ def generate_retention_guidance(
     shap_drivers: list[dict[str, Any]],
     user_question: str = "",
 ) -> dict[str, Any]:
-    """Run end-to-end RAG: retrieve policy chunks via FAISS, then synthesize cited advice."""
+    """Run end-to-end RAG: FAISS retrieval -> Cloud LLM (with graceful local fallback)."""
     retrieved_docs = retrieve_policies(customer, shap_drivers, user_question=user_question, k=4)
     context_text = "\n\n---\n\n".join(
         f"[Source: {d.metadata.get('source')} | Policy: {d.metadata.get('policy_id')}]\n{d.page_content}"
         for d in retrieved_docs
     )
-
-    # Primary path: OpenAI API via LangChain when OPENAI_API_KEY is configured
-    if OPENAI_API_KEY:
-        prompt = ChatPromptTemplate.from_messages(
-            [
-                (
-                    "system",
-                    "You are a telecom AI Retention Copilot. Follow these strict rules:\n"
-                    "1. Use ONLY the retrieved retention policy context below.\n"
-                    "2. Cite exact policy IDs inline like [POL-DISC-01] for every recommendation.\n"
-                    "3. Never invent discounts, caps, or waivers not written in the policies.\n"
-                    "4. Respect stacking rules and maximum cumulative caps [POL-COMP-02].\n"
-                    "5. Be concise, practical, and empathetic for a retention agent.",
-                ),
-                (
-                    "human",
-                    "Customer Profile:\n{profile}\n\n"
-                    "Predicted Churn Probability: {prob:.1f}% (Risk Tier: {tier})\n"
-                    "Top SHAP Drivers:\n{drivers}\n\n"
-                    "Agent Question: {question}\n\n"
-                    "Retrieved Policy Context:\n{context}\n\n"
-                    "Write a structured, cited retention action plan with a compliance guardrail check.",
-                ),
-            ]
-        )
-        llm = ChatOpenAI(
-            model=OPENAI_MODEL,
-            api_key=OPENAI_API_KEY,
-            temperature=0.1,
-        )
-        drivers_str = "\n".join(
-            f"- {d['feature']}: SHAP {d['shap_value']:+.4f} ({d['direction']})"
-            for d in shap_drivers[:5]
-        )
-        profile_str = "\n".join(f"- {k}: {v}" for k, v in customer.items())
-        chain = prompt | llm
-        ai_msg = chain.invoke(
-            {
-                "profile": profile_str,
-                "prob": churn_probability * 100,
-                "tier": risk_tier,
-                "drivers": drivers_str,
-                "question": user_question or "Provide the best compliant retention plan.",
-                "context": context_text,
-            }
-        )
-        text_out = str(ai_msg.content)
-        cited = sorted(set(POLICY_ID_PATTERN.findall(text_out)))
-        return {
-            "mode": f"openai_rag ({OPENAI_MODEL})",
-            "recommendation": text_out,
-            "cited_policies": cited,
-            "retrieved_docs": [
-                {
-                    "policy_id": d.metadata.get("policy_id"),
-                    "source": d.metadata.get("source"),
-                    "excerpt": d.page_content[:300] + ("..." if len(d.page_content) > 300 else ""),
-                }
-                for d in retrieved_docs
-            ],
+    doc_summaries = [
+        {
+            "policy_id": d.metadata.get("policy_id"),
+            "source": d.metadata.get("source"),
+            "excerpt": d.page_content[:300] + ("..." if len(d.page_content) > 300 else ""),
         }
+        for d in retrieved_docs
+    ]
 
-    # Zero-key fallback: still uses real HuggingFace + FAISS retrieval!
+    cfg = get_active_rag_provider()
+    fallback_reason = ""
+
+    # Cloud LLM path: OpenAI -> Groq (free) -> Gemini (free)
+    if cfg["provider"] != "local":
+        try:
+            llm_kwargs: dict[str, Any] = {
+                "model": cfg["model"],
+                "api_key": cfg["api_key"],
+                "temperature": 0.1,
+                "max_retries": 1,
+                "timeout": 25,
+            }
+            if cfg["base_url"]:
+                llm_kwargs["base_url"] = cfg["base_url"]
+
+            llm = ChatOpenAI(**llm_kwargs)
+            prompt = _build_rag_prompt()
+            drivers_str = "\n".join(
+                f"- {d['feature']}: SHAP {d['shap_value']:+.4f} ({d['direction']})"
+                for d in shap_drivers[:5]
+            )
+            profile_str = "\n".join(f"- {k}: {v}" for k, v in customer.items())
+            chain = prompt | llm
+            ai_msg = chain.invoke(
+                {
+                    "profile": profile_str,
+                    "prob": churn_probability * 100,
+                    "tier": risk_tier,
+                    "drivers": drivers_str,
+                    "question": user_question or "Provide the best compliant retention plan.",
+                    "context": context_text,
+                }
+            )
+            text_out = str(ai_msg.content).strip()
+            cited = sorted(set(POLICY_ID_PATTERN.findall(text_out)))
+            return {
+                "mode": f"{cfg['provider']}_rag ({cfg['model']})",
+                "recommendation": text_out,
+                "cited_policies": cited,
+                "retrieved_docs": doc_summaries,
+            }
+        except Exception as exc:
+            # Graceful degradation: never crash a live demo on rate limit / outage
+            fallback_reason = f"{cfg['provider'].upper()} API error ({type(exc).__name__})"
+
+    # Zero-key OR automatic error fallback: still uses real HuggingFace + FAISS retrieval!
     text_out, cited = _synthesize_local_extractive(
         customer, churn_probability, risk_tier, shap_drivers, retrieved_docs
     )
+    mode_tag = "local_extractive_faiss"
+    if fallback_reason:
+        mode_tag = "local_fallback_after_api_error"
+        text_out += (
+            f"\n\n> **Graceful Fallback:** `{fallback_reason}` occurred, so the copilot "
+            "automatically switched to verified local policy synthesis."
+        )
+
     return {
-        "mode": "local_extractive_faiss",
+        "mode": mode_tag,
         "recommendation": text_out,
         "cited_policies": cited,
-        "retrieved_docs": [
-            {
-                "policy_id": d.metadata.get("policy_id"),
-                "source": d.metadata.get("source"),
-                "excerpt": d.page_content[:300] + ("..." if len(d.page_content) > 300 else ""),
-            }
-            for d in retrieved_docs
-        ],
+        "retrieved_docs": doc_summaries,
     }
 
 

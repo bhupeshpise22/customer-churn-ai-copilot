@@ -37,7 +37,8 @@ flowchart LR
 3. **Policy-Grounded RAG Retention Copilot (`src/rag_copilot.py`)**
    - Splits retention policy documents (`data/policies/*.md`) while keeping Policy IDs (`[POL-...]`) intact.
    - Embeds with Hugging Face **`sentence-transformers/all-MiniLM-L6-v2`** and indexes locally with **FAISS**.
-   - Supports **OpenAI API (`gpt-4o-mini`)** via LangChain when `OPENAI_API_KEY` is configured, and falls back to a **deterministic policy-compliant extractive synthesizer** when no API key is set.
+   - **Provider-agnostic LLM layer via LangChain `ChatOpenAI`:** supports **OpenAI API (`gpt-4o-mini`)**, **Groq Free Tier (`llama-3.3-70b-versatile`)**, and **Google Gemini Free Tier (`gemini-2.5-flash`)** via OpenAI-compatible endpoints.
+   - **Graceful Fallback:** if no API key is set—or if any cloud API hits rate limits/errors—it automatically degrades to a **deterministic policy-compliant extractive synthesizer** with zero crashes.
    - Enforces inline citations and cumulative offer guardrails (`POL-COMP-01`, `POL-COMP-02`).
 
 4. **Interactive Dashboard & Audit Logging (`app/streamlit_app.py`)**

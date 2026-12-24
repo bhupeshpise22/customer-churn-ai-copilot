@@ -38,11 +38,56 @@ IBM_TELCO_URL = (
 
 # Runtime environment settings
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+
+# LLM Providers (OpenAI-compatible via LangChain ChatOpenAI)
+# Priority order: OpenAI -> Groq (free tier) -> Gemini (free tier) -> Local FAISS Extractive
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
+
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+
 EMBEDDING_MODEL = os.getenv(
     "EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
 ).strip()
+
+
+def get_active_rag_provider() -> dict[str, str]:
+    """Return active LLM provider settings based on configured env keys."""
+    if OPENAI_API_KEY:
+        return {
+            "provider": "openai",
+            "model": OPENAI_MODEL,
+            "api_key": OPENAI_API_KEY,
+            "base_url": "",
+            "label": f"OpenAI API ({OPENAI_MODEL})",
+        }
+    if GROQ_API_KEY:
+        return {
+            "provider": "groq",
+            "model": GROQ_MODEL,
+            "api_key": GROQ_API_KEY,
+            "base_url": "https://api.groq.com/openai/v1",
+            "label": f"Groq Free Tier ({GROQ_MODEL})",
+        }
+    if GEMINI_API_KEY:
+        return {
+            "provider": "gemini",
+            "model": GEMINI_MODEL,
+            "api_key": GEMINI_API_KEY,
+            "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+            "label": f"Google Gemini Free Tier ({GEMINI_MODEL})",
+        }
+    return {
+        "provider": "local",
+        "model": "extractive-faiss",
+        "api_key": "",
+        "base_url": "",
+        "label": "Local FAISS Extractive RAG",
+    }
 
 # Reproducibility
 RANDOM_STATE = 42
