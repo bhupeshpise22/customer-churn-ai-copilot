@@ -7,6 +7,7 @@ import pandas as pd
 from src.analytics import (
     get_cohort_churn_analysis,
     get_contract_internet_risk,
+    get_customer_360,
     get_executive_kpis,
     get_payment_method_risk,
 )
@@ -70,6 +71,10 @@ def test_sql_analytics_queries_return_valid_results():
     assert len(seg_df) >= 6
     pay_df = get_payment_method_risk()
     assert len(pay_df) == 4
+    c360 = get_customer_360()
+    assert len(c360) >= 7000
+    for col in RAW_FEATURE_COLUMNS + ["customerID", "Churn"]:
+        assert col in c360.columns, f"Missing expected case-sensitive column: {col}"
 
 
 def test_end_to_end_prediction_shap_and_rag():
