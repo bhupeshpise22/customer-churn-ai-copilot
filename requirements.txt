@@ -1,6 +1,8 @@
-# Core Data & Numerics
-pandas>=2.2.0,<2.4.0
-numpy>=1.26.0,<2.3.0
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# Core Data & Numerics (no strict upper caps so cloud always uses prebuilt wheels)
+pandas>=2.2.0
+numpy>=1.26.0
 python-dotenv>=1.0.1
 
 # Database (PostgreSQL primary + SQLAlchemy)
@@ -8,13 +10,16 @@ SQLAlchemy>=2.0.30
 psycopg2-binary>=2.9.9
 
 # Machine Learning & Explainability
-scikit-learn>=1.5.0,<1.7.0
+scikit-learn>=1.5.0
 shap>=0.46.0
 joblib>=1.4.2
 
 # Visualization
 plotly>=5.22.0
 matplotlib>=3.9.0
+
+# CPU-only PyTorch on Linux Python 3.12 (avoids ~2.5 GB unused NVIDIA CUDA wheels)
+torch==2.9.1+cpu; sys_platform == "linux" and python_version == "3.12"
 
 # GenAI / RAG
 langchain>=0.3.0,<0.4.0
@@ -26,6 +31,5 @@ sentence-transformers>=3.0.0
 faiss-cpu>=1.8.0
 openai>=1.40.0
 
-# App & Testing
+# App
 streamlit>=1.38.0
-pytest>=8.3.0

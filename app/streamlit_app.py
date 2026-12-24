@@ -521,7 +521,13 @@ def ensure_runtime_ready() -> bool:
     row_count = int(query_df("SELECT COUNT(*) AS cnt FROM customers").iloc[0]["cnt"])
     if row_count == 0:
         run_etl(reload_data=False)
-    if not MODEL_PIPELINE_PATH.exists() or not MODEL_METADATA_PATH.exists():
+    needs_train = not MODEL_PIPELINE_PATH.exists() or not MODEL_METADATA_PATH.exists()
+    if not needs_train:
+        try:
+            load_model_bundle()
+        except Exception:
+            needs_train = True
+    if needs_train:
         from src.train_ml import train_and_evaluate
 
         train_and_evaluate()
