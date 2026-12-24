@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS prediction_logs (
     risk_tier            VARCHAR(15)   NOT NULL CHECK (risk_tier IN ('Low', 'Medium', 'High')),
     monthly_revenue_risk NUMERIC(10,2) NOT NULL DEFAULT 0,
     top_shap_drivers     TEXT,
-    rag_mode             VARCHAR(30)   NOT NULL,
+    rag_mode             VARCHAR(100)  NOT NULL,
     cited_policies       TEXT,
     recommendation_text  TEXT,
     input_snapshot_json  TEXT,
